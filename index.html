@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="修仙系統">
+<meta name="theme-color" content="#0c1311">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>修仙系統面板</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;900&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: the cheat "system" from a cultivation novel — terse, ceremonial, a little smug; every number objective.
+   IDEA: the 系統面板 HUD with 「叮！」 notices, plus a YPT-style focus timer that decides completion by itself.
+   PICTURE: jade cultivation ring + five-attribute radar on top; the working quest list / timer is the picture of each tab.
+   COLOUR and TYPE: ink + jade + vermilion seal + gold for breakthroughs; Noto Serif TC titles, Noto Sans TC body.
+   LAYOUT: HUD, tab bar, one working view per tab; a floating bar while a timer runs; a night screen while sleeping. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f5f2,#0c1311);--panel:light-dark(#ffffff,#141e1a);--ink:light-dark(#13201a,#e5ede7);
+--mute:light-dark(#5b6a62,#93a49b);--line:light-dark(#d9e2dc,#24322c);--jade:light-dark(#0f7d59,#4cc79a);
+--jade2:light-dark(#d6eee3,#173a2e);--seal:light-dark(#cf3a27,#ff6a55);--gold:light-dark(#9c6700,#e8b64a);--onj:light-dark(#fff,#06120d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC",-apple-system,"PingFang TC",system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(90px + env(safe-area-inset-bottom)) env(safe-area-inset-left);-webkit-tap-highlight-color:transparent}
+button,a,input,select{touch-action:manipulation}
+.wrap{max-width:1180px;margin:0 auto;padding:clamp(14px,3vw,36px) max(4vw,14px) 40px}
+h1,h2,h3,.realm,.big,.serif{font-family:"Noto Serif TC",serif}
+h1{font-size:15px;font-weight:600;color:var(--mute);margin:0 0 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.seal{background:var(--seal);color:#fff;font-size:13px;padding:2px 8px;border-radius:4px}
+#sync{margin-left:auto;font-family:"Noto Sans TC";font-size:13px}
+h2{font-size:22px;margin:0 0 6px;line-height:1.2}
+h3{font-size:17px;margin:18px 0 8px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(14px,2.4vw,24px)}
+.hud{display:grid;grid-template-columns:minmax(0,230px) minmax(0,1fr) minmax(0,300px);gap:clamp(14px,2.6vw,30px);align-items:center}
+.ringbox{position:relative;aspect-ratio:1;max-width:230px;width:100%;margin:auto}
+.ringbox svg{width:100%;height:100%;display:block}
+.ringtxt{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.realm{font-size:clamp(34px,5vw,46px);font-weight:900;line-height:1.05}
+.layer{font-size:17px;color:var(--jade);font-weight:700}
+.xpline{font-size:13px;color:var(--mute);margin-top:2px;white-space:nowrap}
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.big{font-size:clamp(24px,3.4vw,34px);font-weight:900;line-height:1.1;font-variant-numeric:tabular-nums}
+.sub{color:var(--mute);font-size:13px}
+.dao{border-left:4px solid var(--seal);padding:4px 0 4px 12px;font-family:"Noto Serif TC";font-size:17px;margin:0 0 14px}
+.radar svg{width:100%;height:auto;display:block}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+button,.btn{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;white-space:nowrap}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--jade);outline-offset:2px}
+button.main{background:var(--jade);border-color:var(--jade);color:var(--onj);font-weight:700}
+button.warn{color:var(--seal);border-color:var(--seal)}
+button:disabled{opacity:.5;cursor:default}
+button.sm{min-height:36px;padding:0 10px;font-size:14px}
+button.x{min-height:34px;padding:0 9px;font-size:13px;color:var(--mute)}
+.flame{font-weight:700;color:var(--seal);white-space:nowrap}
+nav.tabs{display:flex;gap:6px;overflow-x:auto;margin:16px 0;padding-bottom:2px}
+nav.tabs a{flex:none;min-height:44px;padding:0 16px;border-radius:22px;display:inline-flex;align-items:center;text-decoration:none;color:var(--ink);border:1px solid var(--line);background:var(--panel);font-weight:500}
+nav.tabs a.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.view{display:none}.view.on{display:block}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.cols3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.mt{margin-top:16px}
+ul{list-style:none;margin:0;padding:0}
+.q{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 2px;border-bottom:1px solid var(--line)}
+.q:last-child{border-bottom:0}
+.dot{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;border:0;padding:0;min-height:0;color:var(--mute);background:conic-gradient(var(--jade) var(--p,0%),var(--jade2) 0)}
+.dot span{width:30px;height:30px;border-radius:50%;background:var(--panel);display:grid;place-items:center}
+.dot.ok{background:var(--jade);color:var(--onj)}.dot.ok span{background:transparent}
+.dot.mini{background:conic-gradient(var(--gold) 50%,var(--jade2) 0)}
+button.dot{cursor:pointer}
+.qn{font-weight:700;font-size:16px}
+.q.done .qn{color:var(--mute)}
+.meta{font-size:13px;color:var(--mute);display:flex;gap:4px 10px;flex-wrap:wrap;margin-top:2px}
+.meta .xp{color:var(--jade);font-weight:700}
+.cue{font-size:13px;color:var(--mute);margin-top:2px}
+.cue b{color:var(--ink);font-weight:500}
+.alarm{color:var(--seal);font-weight:700}
+.ctl{display:flex;gap:6px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+.cnt{font-variant-numeric:tabular-nums;font-weight:700;min-width:2.2em;text-align:center}
+.bar{height:8px;background:var(--jade2);border-radius:6px;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:var(--jade);border-radius:6px}
+.b3{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:center;margin:8px 0}
+.b3 input[type=checkbox]{width:26px;height:26px;accent-color:var(--jade)}
+input,select,textarea{font:inherit;font-size:16px;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+textarea{padding:10px 12px;min-height:76px;resize:vertical}
+input[type=color]{padding:2px;width:56px}
+input[type=checkbox]{width:auto;min-height:0}
+label.f{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.clock{font-family:"Noto Serif TC";font-size:clamp(52px,11vw,104px);font-weight:900;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:.01em;text-align:center;margin:8px 0}
+.clocklab{text-align:center;color:var(--mute);font-size:15px}
+.subj{display:grid;grid-template-columns:14px minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:10px 2px;border-bottom:1px solid var(--line)}
+.subj:last-child{border-bottom:0}
+.sw{width:14px;height:14px;border-radius:4px}
+.tm{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
+.subj.run{background:var(--jade2);border-radius:10px;padding-inline:8px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.kpi{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.kpi b{display:block;font-family:"Noto Serif TC";font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kpi span{font-size:13px;color:var(--mute)}
+.tl{position:relative;height:46px;background:var(--jade2);border-radius:8px;margin-top:6px;overflow:hidden}
+.tl i{position:absolute;top:6px;bottom:6px;border-radius:4px;min-width:2px}
+.tl i.z{background:var(--ink);opacity:.35;top:16px;bottom:16px}
+.tl i.m{background-image:repeating-linear-gradient(45deg,transparent 0 4px,#fff6 4px 8px)}
+.tlx{position:relative;height:18px;font-size:12px;color:var(--mute)}
+.tlx span{position:absolute;transform:translateX(-50%)}
+.tlx span:first-child{transform:none}
+.ses{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+.chain{border-collapse:collapse;width:100%;font-size:14px}
+.chain th,.chain td{padding:5px 4px;text-align:center;border-bottom:1px solid var(--line)}
+.chain th:first-child,.chain td:first-child{text-align:left;white-space:nowrap}
+.chain i{display:inline-block;width:20px;height:20px;border-radius:5px;background:var(--jade2);vertical-align:middle}
+.chain i.ok{background:var(--jade)}.chain i.mi{background:var(--gold)}.chain i.fu{background:transparent;border:1px dashed var(--line)}
+.scroll{overflow-x:auto}
+.hb{display:grid;grid-template-columns:5.5em minmax(0,1fr) 4.5em;gap:10px;align-items:center;font-size:14px;margin:6px 0}
+.hb .bar{margin:0;height:12px}.hb b{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.heat{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,auto);gap:4px;overflow-x:auto;justify-content:start}
+.heat div{width:clamp(11px,2.4vw,18px);aspect-ratio:1;border-radius:4px;background:var(--jade2)}
+.legend{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mute);margin-top:10px;flex-wrap:wrap}
+.ach{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.ach li{border:1px solid var(--line);border-radius:12px;padding:12px}
+.ach li b{display:block;font-family:"Noto Serif TC";font-size:17px}
+.ach li span{font-size:13px;color:var(--mute)}
+.ach li.off{opacity:.42}.ach li.on{border-color:var(--gold)}.ach li.on b{color:var(--gold)}
+.shop li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.stone{color:var(--gold);font-weight:700;white-space:nowrap}
+.muted{color:var(--mute);font-size:14px}
+.note{font-size:14px;color:var(--mute);margin:4px 0 12px}
+.quest{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+.quest.done{opacity:.6}
+.quest .row{justify-content:space-between}
+.step{display:flex;gap:10px;align-items:center;padding:5px 0;font-size:15px}
+.step input{width:22px;height:22px;accent-color:var(--jade)}
+.step.d span{text-decoration:line-through;color:var(--mute)}
+.ed li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.ed .ctl button{min-height:36px;padding:0 10px;font-size:13px}
+.rev{border-bottom:1px solid var(--line);padding:10px 0;font-size:14px}
+.rev b{font-family:"Noto Serif TC"}
+#runbar{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:8;background:var(--ink);color:var(--bg);border-radius:16px;padding:10px 12px 10px 18px;display:none;gap:12px;align-items:center;box-shadow:0 10px 40px #0005;width:min(94vw,560px)}
+#runbar.on{display:flex}
+#runbar .rn{flex:1;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#runbar .tm{font-family:"Noto Serif TC";font-size:22px}
+#runbar button{background:transparent;color:var(--bg);border-color:#fff4}
+#runbar button.main{background:var(--jade);color:var(--onj);border-color:var(--jade)}
+.pulse{width:10px;height:10px;border-radius:50%;background:var(--seal);flex:none;animation:pl 1.4s infinite}
+@keyframes pl{50%{opacity:.25}}
+#night{position:fixed;inset:0;z-index:10;background:#070b14;color:#dfe6f5;display:none;place-content:center;text-align:center;padding:24px}
+#night.on{display:grid}
+#night .moon{width:110px;height:110px;border-radius:50%;margin:0 auto 22px;box-shadow:-22px 8px 0 0 #e9d9a6;transform:translateX(14px)}
+#night .clock{color:#fff}
+#night p{color:#9aa6c2}
+#night button{background:transparent;color:#dfe6f5;border-color:#ffffff33}
+#night button.main{background:#e9d9a6;color:#14120a;border-color:#e9d9a6}
+#toasts{position:fixed;top:calc(14px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:grid;gap:8px;z-index:12;width:min(92vw,440px);pointer-events:none}
+.toast{background:var(--ink);color:var(--bg);border-left:5px solid var(--jade);padding:12px 16px;border-radius:10px;font-size:15px;box-shadow:0 8px 30px #0004;animation:pop .35s ease-out}
+.toast.lv{border-left-color:var(--gold)}.toast b{color:var(--jade2)}
+@keyframes pop{from{opacity:0;transform:translateY(-10px) scale(.97)}}
+@media(prefers-reduced-motion:reduce){.toast,.pulse{animation:none}}
+@media(max-width:900px){.hud{grid-template-columns:minmax(0,200px) minmax(0,1fr)}.radar{grid-column:1/-1;max-width:340px;margin:auto;width:100%}.cols3{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.grid4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.radar{max-width:260px}.hud{grid-template-columns:minmax(0,1fr)}.ringbox{max-width:190px}.q{grid-template-columns:40px minmax(0,1fr)}.q .ctl{grid-column:2;justify-content:flex-start}.nums .big{font-size:22px}.grid2{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div id="toasts" aria-live="polite"></div>
+<div class="wrap">
+<h1><span class="seal">系統</span> 宿主修煉面板 <span id="sync" class="muted">連線中…</span></h1>
+
+<section class="panel hud">
+  <div class="ringbox">
+    <svg viewBox="0 0 200 200" aria-hidden="true">
+      <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--jade)"/><stop offset="1" stop-color="var(--gold)"/></linearGradient></defs>
+      <circle cx="100" cy="100" r="86" fill="none" stroke="var(--jade2)" stroke-width="14"/>
+      <circle id="arc" cx="100" cy="100" r="86" fill="none" stroke="url(#g)" stroke-width="14" stroke-linecap="round" transform="rotate(-90 100 100)" stroke-dasharray="540.35" stroke-dashoffset="540.35" style="transition:stroke-dashoffset .6s"/>
+      <g id="ticks"></g>
+    </svg>
+    <div class="ringtxt"><div class="realm" id="realm">練氣</div><div class="layer" id="layer">一層</div><div class="xpline" id="xpline">0 / 80</div></div>
+  </div>
+  <div>
+    <p class="dao" id="dao"></p>
+    <div class="nums">
+      <div><div class="big" id="total">0</div><div class="sub">總修為</div></div>
+      <div><div class="big" id="today">0</div><div class="sub">今日修為</div></div>
+      <div><div class="big stone" id="stones">0</div><div class="sub">靈石</div></div>
+    </div>
+    <div class="row"><button class="main" id="ck">每日簽到</button><span class="flame" id="streak"></span><span class="muted" id="ckinfo"></span></div>
+  </div>
+  <div class="radar"><svg id="radar" viewBox="0 0 300 270" role="img" aria-label="五維屬性"></svg></div>
+</section>
+
+<nav class="tabs" id="tabs">
+  <a href="#today">今日修煉</a><a href="#focus">專注計時</a><a href="#review">覆盤統計</a><a href="#quest">主線任務</a><a href="#shop">靈石商店</a><a href="#ach">成就</a><a href="#setup">系統設定</a>
+</nav>
+
+<!-- TODAY -->
+<section class="view" id="v-today">
+  <div class="cols">
+    <div class="panel">
+      <h2>今日三要事</h2>
+      <p class="note">先把最重要的三件事寫下來，再從第一件開始做。三件都完成修為 +30。</p>
+      <div id="big3"></div>
+    </div>
+    <div class="panel">
+      <h2>今日戰況</h2>
+      <p class="note" id="dprog"></p>
+      <div class="kpis" id="todaykpi"></div>
+      <p class="muted" id="hint" style="margin:12px 0 0"></p>
+    </div>
+  </div>
+  <div class="panel mt">
+    <div class="row" style="justify-content:space-between"><h2>每日任務</h2><a class="btn" href="#setup">編輯任務</a></div>
+    <p class="note">計數、計時、讀書時數、睡眠會按客觀數字自動判定是否達標。卡住的時候可以按「保底」，用兩分鐘版本保住連勝（修為 30%）。</p>
+    <ul id="daily"></ul>
+  </div>
+</section>
+
+<!-- FOCUS -->
+<section class="view" id="v-focus">
+  <div class="cols">
+    <div class="panel">
+      <div class="clocklab" id="clocklab">今日讀書總時數</div>
+      <div class="clock" id="clock">00:00:00</div>
+      <div class="row" style="justify-content:center">
+        <label class="row muted" style="gap:6px"><input type="checkbox" id="pomo"> 番茄鐘</label>
+        <span class="muted" id="pomoinfo"></span>
+      </div>
+      <h3>科目</h3>
+      <ul id="subjects"></ul>
+      <a class="btn mt" href="#setup" style="width:100%">管理科目</a>
+    </div>
+    <div class="panel">
+      <h2>今日專注數據</h2>
+      <div class="kpis mt" id="focuskpi"></div>
+      <h3>時間軸</h3>
+      <div class="tl" id="tl"></div><div class="tlx" id="tlx"></div>
+      <h3>本日紀錄</h3>
+      <div id="seslist"></div>
+      <h3>補登</h3>
+      <form class="row" id="manual" style="flex-wrap:nowrap"><select id="mansub" style="flex:1" aria-label="科目或任務"></select><input type="number" id="manmin" min="1" max="600" value="30" aria-label="分鐘" style="width:6em;flex:none"><button class="sm">補登分鐘</button></form>
+      <p class="muted">忘了開計時器才用；補登的時段在時間軸上以斜線標示，也不算進最長單次專注。</p>
+    </div>
+  </div>
+  <div class="panel mt">
+    <h2>睡眠</h2>
+    <p class="note">睡前按「我要睡了」，起床再按「起床」。睡眠會算進起床那一天，同時檢查時數和入睡時間。</p>
+    <div class="row"><button class="main" id="sleepbtn">我要睡了</button><span id="lastsleep" class="muted"></span></div>
+    <h3>補登睡眠</h3>
+    <form class="row" id="sleepman"><label class="f" style="width:auto">入睡<input type="time" id="sbed" value="23:30" required></label><label class="f" style="width:auto">起床<input type="time" id="swake" value="07:00" required></label><button class="sm" style="align-self:flex-end">記錄昨晚</button></form>
+  </div>
+</section>
+
+<!-- REVIEW -->
+<section class="view" id="v-review">
+  <div class="cols">
+    <div class="panel">
+      <h2>今晚覆盤</h2>
+      <p class="note">三格都寫，心境 +20。最後寫下明天的三要事，明天打開系統就會看到。</p>
+      <label class="f">今天做得好的一件事<textarea id="rg" data-r="g"></textarea></label>
+      <label class="f mt">今天學到 / 發現了什麼<textarea id="rl" data-r="l"></textarea></label>
+      <label class="f mt">明天要改進的一點<textarea id="rf" data-r="f"></textarea></label>
+      <h3>明日三要事</h3>
+      <div class="grid2" id="tmr"></div>
+    </div>
+    <div class="panel">
+      <h2>本週執行率</h2>
+      <p class="note">任務完成率。12 週年的標準是 85%，做到就足以拿到目標。</p>
+      <div class="kpis" id="weekkpi"></div>
+      <h3>連續鏈</h3>
+      <div class="scroll"><table class="chain" id="chain"></table></div>
+      <div class="legend"><i style="width:14px;height:14px;border-radius:3px;background:var(--jade);display:inline-block"></i>達標 <i style="width:14px;height:14px;border-radius:3px;background:var(--gold);display:inline-block"></i>保底 <i style="width:14px;height:14px;border-radius:3px;background:var(--jade2);display:inline-block"></i>未完成</div>
+    </div>
+  </div>
+  <div class="cols mt">
+    <div class="panel"><h2>本週讀書（依科目）</h2><div id="wkstudy" class="mt"></div></div>
+    <div class="panel"><h2>近七晚睡眠</h2><div id="wksleep" class="mt"></div></div>
+  </div>
+  <div class="panel mt">
+    <h2>修煉紀錄</h2>
+    <p class="note">近 20 週，每格一天，顏色越深修為越多。</p>
+    <div class="heat" id="heat"></div>
+    <div class="legend">少 <span style="display:inline-flex;gap:4px" id="lg"></span> 多 · <span id="best"></span></div>
+  </div>
+  <div class="panel mt"><h2>過往覆盤</h2><div id="revlog"></div></div>
+</section>
+
+<!-- QUEST -->
+<section class="view" id="v-quest">
+  <div class="panel">
+    <h2>主線任務</h2>
+    <p class="note">一次性的大目標（像 OKR 裡的 Objective），可以拆成里程碑。每個里程碑 +10，整個任務完成時拿全額獎勵。</p>
+    <form class="grid4" id="qform"><input type="text" id="qname" placeholder="例如：投出暑期研究申請" required maxlength="60" style="grid-column:span 2"><input type="number" id="qxp" value="300" min="10" max="5000" aria-label="修為"><select id="qattr" aria-label="屬性"></select><button class="main" style="grid-column:1/-1">接取任務</button></form>
+    <div id="quests" class="mt"></div>
+  </div>
+</section>
+
+<!-- SHOP -->
+<section class="view" id="v-shop">
+  <div class="cols">
+    <div class="panel">
+      <h2>靈石商店</h2>
+      <p class="note">每獲得 1 修為就拿到 1 靈石。拿去換你真心想要的獎勵，先修煉，再享受。</p>
+      <div class="big stone" id="stones2"></div>
+      <ul class="shop mt" id="shoplist"></ul>
+      <form class="row mt" id="rform" style="flex-wrap:nowrap"><input type="text" id="rname" placeholder="新增獎勵" required maxlength="40"><input type="number" id="rcost" value="100" min="1" max="99999" aria-label="價格" style="width:7em;flex:none"><button class="sm">上架</button></form>
+    </div>
+    <div class="panel"><h2>兌換紀錄</h2><div id="buylog"></div></div>
+  </div>
+</section>
+
+<!-- ACH -->
+<section class="view" id="v-ach"><div class="panel"><h2>成就</h2><p class="note" id="achn"></p><ul class="ach" id="ach"></ul></div></section>
+
+<!-- SETUP -->
+<section class="view" id="v-setup">
+  <div class="cols">
+    <div class="panel">
+      <h2>每日任務</h2>
+      <p class="note">可以上下排序、修改或刪除。改動只影響今天以後；之前拿到的修為都會保留。</p>
+      <ul class="ed" id="tasked"></ul>
+    </div>
+    <div class="panel">
+      <h2 id="tfh">新增任務</h2>
+      <form id="tform" style="display:grid;gap:10px">
+        <input type="hidden" id="tid">
+        <label class="f">名稱<input type="text" id="tname" required maxlength="40" placeholder="例如：喝水"></label>
+        <div class="grid2">
+          <label class="f">判定方式<select id="ttype"></select></label>
+          <label class="f" id="ltarget"><span id="ttl">目標</span><input type="number" id="ttarget" min="0.5" step="0.5" value="1"></label>
+          <label class="f" id="lunit">單位<input type="text" id="tunit" maxlength="6" placeholder="杯"></label>
+          <label class="f" id="lsubj">計入科目<select id="tsubj"></select></label>
+          <label class="f" id="lbed">最晚入睡<input type="time" id="tbed" value="00:30"></label>
+          <label class="f">屬性<select id="tattr"></select></label>
+          <label class="f">修為<input type="number" id="txp" min="1" max="500" value="20"></label>
+        </div>
+        <label class="f">習慣疊加：在什麼之後做？<input type="text" id="tcue" maxlength="60" placeholder="例如：刷完牙之後"></label>
+        <label class="f">兩分鐘保底版本<input type="text" id="tmini" maxlength="60" placeholder="例如：做 10 個深蹲"></label>
+        <div class="row"><button class="main" id="tsave">新增</button><button type="button" id="tcancel">清空</button></div>
+      </form>
+    </div>
+  </div>
+  <div class="cols mt">
+    <div class="panel">
+      <h2>道心宣言</h2>
+      <p class="note">用身分來建立習慣：寫下你想成為的人。每次打開系統都會看到。</p>
+      <textarea id="ident" maxlength="120"></textarea>
+      <h3>科目</h3>
+      <ul class="ed" id="subed"></ul>
+      <form class="row mt" id="sform" style="flex-wrap:nowrap"><input type="text" id="sname" placeholder="新科目" required maxlength="20"><input type="color" id="scolor" value="#6a5acd" aria-label="顏色" style="flex:none"><button class="sm">新增</button></form>
+    </div>
+    <div class="panel">
+      <h2>計時設定</h2>
+      <div class="grid2">
+        <label class="f">一天從幾點開始算<select id="ds"></select></label>
+        <span></span>
+        <label class="f">番茄鐘專注（分）<input type="number" id="pf" min="5" max="180"></label>
+        <label class="f">番茄鐘休息（分）<input type="number" id="pb" min="1" max="60"></label>
+      </div>
+      <p class="muted">預設凌晨 4 點換日，所以熬夜讀到 2 點還是算在「今天」。</p>
+      <h3>存檔</h3>
+      <div class="row"><button id="dl">下載備份檔</button><button id="copy">複製存檔</button><button id="reset" class="warn">清除所有進度</button></div>
+      <label class="f mt">從備份檔還原<input type="file" id="upf" accept=".json,application/json"></label>
+      <label class="f mt">匯入存檔<textarea id="imp" placeholder="貼上複製的存檔"></textarea></label>
+      <button id="impbtn" class="mt">匯入</button>
+      <p class="muted" id="setmsg"></p>
+    </div>
+  </div>
+</section>
+</div>
+
+<div id="runbar"><span class="pulse"></span><span class="rn" id="rn"></span><span class="tm" id="rt"></span><button class="sm" id="rdrop">放棄</button><button class="sm main" id="rstop">停止</button></div>
+<div id="night"><div><div class="moon"></div><p id="nbed"></p><div class="clock" id="nclock">0:00:00</div><p>手機放遠一點，系統會替你記錄。晚安。</p><div class="row" style="justify-content:center"><button id="ndrop">取消（按錯了）</button><button class="main" id="nwake">起床</button></div></div></div>
+
+<script>
+{
+const ATTR={wis:'悟性',body:'體魄',vital:'元氣',mind:'心境',bond:'人脈'};
+const TYPES={check:'勾選完成',count:'計數達標',timer:'計時達標',study:'讀書時數',sleep:'睡眠'};
+const REALMS=['練氣','築基','金丹','元嬰','化神','煉虛','合體','大乘','渡劫'];
+const NUM=['一','二','三','四','五','六','七','八','九'];
+const WD=['日','一','二','三','四','五','六'];
+const H=36e5,M=6e4;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const col=c=>/^#[0-9a-f]{6}$/i.test(c||'')?c:'#0f7d59';
+const uid=()=>Math.random().toString(36).slice(2,9);
+const hash=s=>{let h=7;for(const c of s)h=(h*31+c.charCodeAt(0))>>>0;return h};
+const pad=n=>String(n).padStart(2,'0');
+const hm=d=>pad(d.getHours())+':'+pad(d.getMinutes());
+const clk=ms=>{ms=Math.max(0,ms);const s=Math.floor(ms/1e3);return pad(Math.floor(s/3600))+':'+pad(Math.floor(s%3600/60))+':'+pad(s%60)};
+const fm=min=>{min=Math.floor(min);return min>=60?`${Math.floor(min/60)} 時 ${min%60} 分`:`${min} 分`};
+
+function fresh(){return{v:2,identity:'我是一個說到做到、每天都在變強的人。',
+ cfg:{ds:4,pomo:{on:false,f:50,b:10}},
+ subjects:[{id:'s1',name:'醫學課業',c:'#0f7d59'},{id:'s2',name:'Anki',c:'#2e6f8e'},{id:'s3',name:'研究',c:'#9c6700'},{id:'s4',name:'語言',c:'#b5446e'}],
+ tasks:[
+  {id:'d1',name:'讀書',type:'study',target:120,subj:'',attr:'wis',xp:40,cue:'吃完早餐後，打開計時器',mini:'先讀 10 分鐘'},
+  {id:'d2',name:'研究推進',type:'study',target:45,subj:'s3',attr:'wis',xp:30,cue:'',mini:'打開專案看一眼進度'},
+  {id:'d3',name:'Anki 複習清空',type:'check',attr:'wis',xp:20,cue:'通勤的時候',mini:'先刷 20 張'},
+  {id:'d4',name:'語言',type:'study',target:15,subj:'s4',attr:'wis',xp:15,cue:'洗完澡後',mini:'聽一段音檔'},
+  {id:'d5',name:'運動',type:'timer',target:30,attr:'body',xp:30,cue:'下課回家放下書包後',mini:'做 10 個深蹲'},
+  {id:'d6',name:'喝水',type:'count',target:8,unit:'杯',attr:'vital',xp:15,cue:'每次上完廁所',mini:''},
+  {id:'d7',name:'蔬菜水果',type:'count',target:3,unit:'份',attr:'vital',xp:15,cue:'每一餐先夾菜',mini:''},
+  {id:'d8',name:'不喝含糖飲料',type:'check',attr:'vital',xp:15,cue:'',mini:''},
+  {id:'d9',name:'睡眠',type:'sleep',target:7,bed:'00:30',attr:'vital',xp:30,cue:'23:30 手機放到書桌外',mini:''},
+  {id:'d10',name:'冥想 / 放空',type:'timer',target:10,attr:'mind',xp:15,cue:'睡前刷完牙後',mini:'深呼吸 5 次'},
+  {id:'d11',name:'主動聯絡一個人',type:'check',attr:'bond',xp:15,cue:'午餐時',mini:'傳一句問候'}],
+ quests:[{id:'q1',name:'讀完一本書',xp:200,attr:'wis',done:null,steps:[{t:'讀到一半',d:0},{t:'寫三點心得',d:0}]}],
+ rewards:[{id:'r1',name:'看一集動畫或劇',cost:120},{id:'r2',name:'打一場遊戲',cost:80},{id:'r3',name:'週末睡到自然醒',cost:300},{id:'r4',name:'吃一頓好料',cost:400},{id:'r5',name:'買一本想看的書',cost:600}],
+ days:{},run:null,brk:null,at:0}}
+
+function migrate(o){
+  if(!o||typeof o!=='object')return fresh();
+  const n=fresh();
+  if(o.v===2){const r=Object.assign(n,o);r.cfg=Object.assign(fresh().cfg,o.cfg||{});r.cfg.pomo=Object.assign(fresh().cfg.pomo,(o.cfg||{}).pomo||{});
+    for(const k of['tasks','subjects','quests','rewards'])if(!Array.isArray(r[k]))r[k]=[];r.days=r.days||{};return r}
+  n.days=o.days||{};
+  const old=new Set(['t1','t2','t3','t4','t5','t6','t7']);
+  for(const t of o.tasks||[])if(!old.has(t.id))n.tasks.push({id:t.id,name:t.name,type:'check',attr:ATTR[t.attr]?t.attr:'wis',xp:t.xp||10,cue:'',mini:''});
+  if(Array.isArray(o.quests)&&o.quests.length)n.quests=o.quests.map(q=>({...q,steps:q.steps||[]}));
+  return n;
+}
+
+let S=fresh();
+const dkey=d=>d.toLocaleDateString('sv');
+const dk=ts=>dkey(new Date(ts-S.cfg.ds*H));
+const TK=()=>dk(Date.now());
+const shift=(k,n)=>{const d=new Date(k+'T12:00');d.setDate(d.getDate()+n);return dkey(d)};
+const R=k=>S.days[k]||{};
+const D=k=>{const d=S.days[k]||(S.days[k]={});d.done||(d.done={});d.cnt||(d.cnt={});d.ses||(d.ses=[]);d.buy||(d.buy=[]);
+  if(!Array.isArray(d.big3)||d.big3.length!==3)d.big3=[0,1,2].map(i=>(d.big3||[])[i]||{t:'',d:0});return d};
+const need=L=>80+40*L;
+const miniXp=x=>Math.max(1,Math.round(x*.3));
+const bedMin=s=>{const[h,m]=(s||'00:00').split(':').map(Number);let x=h*60+m;if(x<720)x+=1440;return x};
+
+function sesMs(k,kind,id){let ms=0;for(const s of R(k).ses||[])if(s.k===kind&&(!id||s.id===id))ms+=s.b-s.a;
+  const r=S.run;if(r&&r.k===kind&&(!id||r.id===id)&&dk(r.a)===k)ms+=Date.now()-r.a;return ms}
+function sleepOf(k){const z=R(k).sleep;if(!z)return null;const st=new Date(z.a);let m=st.getHours()*60+st.getMinutes();if(m<720)m+=1440;return{h:(z.b-z.a)/H,bed:m,bs:hm(st),ws:hm(new Date(z.b)),m:z.m}}
+
+function metric(t,k){const d=R(k),done=(d.done||{})[t.id];
+  if(t.type==='count'){const v=(d.cnt||{})[t.id]||0;return{met:v>=t.target,txt:`${v} / ${t.target} ${t.unit||''}`,p:v/t.target}}
+  if(t.type==='timer'||t.type==='study'){const v=(t.type==='timer'?sesMs(k,'t',t.id):sesMs(k,'s',t.subj||''))/M;return{met:v>=t.target,txt:`${fm(v)} / ${t.target} 分`,p:v/t.target}}
+  if(t.type==='sleep'){const z=sleepOf(k);if(!z)return{met:false,txt:`目標 ${t.target} 小時、${t.bed||'--:--'} 前入睡`,p:0};
+    const okH=z.h>=t.target,okB=!t.bed||z.bed<=bedMin(t.bed);return{met:okH&&okB,txt:`${z.h.toFixed(1)} 小時 · ${z.bs} 入睡${okH?'':' · 時數不足'}${okB?'':' · 太晚睡'}`,p:z.h/t.target}}
+  return{met:!!done&&!done.mini,txt:'',p:done?1:0};
+}
+
+let QUIET=false;
+function settle(k){const d=D(k);let ch=false;
+  for(const t of S.tasks){if(t.type==='check')continue;const m=metric(t,k),cur=d.done[t.id];
+    if(m.met&&(!cur||cur.mini)){d.done[t.id]={xp:t.xp,attr:t.attr};ch=true;if(!QUIET&&k===TK())toast(`叮！【${esc(t.name)}】達標，${ATTR[t.attr]} <b>+${t.xp}</b>`)}
+    else if(!m.met&&cur&&!cur.mini){delete d.done[t.id];ch=true}}
+  const full=S.tasks.length>0&&S.tasks.every(t=>d.done[t.id]&&!d.done[t.id].mini);
+  if(full&&!d.bonus){d.bonus=20+hash(k)%61;ch=true;if(!QUIET)toast(`叮！今日任務全數完成，觸發【天降機緣】，修為 <b>+${d.bonus}</b>！`,1)}
+  if(!full&&d.bonus){d.bonus=0;ch=true}
+  return ch}
+
+const revDone=d=>!!d.rev&&['g','l','f'].every(x=>(d.rev[x]||'').trim().length>=2);
+const b3Done=d=>Array.isArray(d.big3)&&d.big3.length===3&&d.big3.every(x=>x&&x.t&&x.t.trim()&&x.d);
+function dayXp(k){const d=R(k);let x=0;for(const t of Object.values(d.done||{}))x+=t.xp;return x+(d.ck||0)+(d.bonus||0)+(revDone(d)?20:0)+(b3Done(d)?30:0)}
+
+function derive(){
+  const a={wis:0,body:0,vital:0,mind:0,bond:0};let total=0,tasks=0,fulls=0,spent=0,buys=0,revs=0,b3=0,studyMs=0,maxSes=0,bestStudy=0,goodSleep=0,qdone=0;const ckDays=[];
+  for(const[k,d]of Object.entries(S.days)){
+    for(const t of Object.values(d.done||{})){a[t.attr]=(a[t.attr]||0)+t.xp;total+=t.xp;if(!t.mini)tasks++}
+    if(d.ck){total+=d.ck;ckDays.push(k)}
+    if(d.bonus){total+=d.bonus;fulls++}
+    if(revDone(d)){total+=20;a.mind+=20;revs++}
+    if(b3Done(d)){total+=30;b3++}
+    for(const b of d.buy||[]){spent+=b.c;buys++}
+    let ds=0;for(const s of d.ses||[])if(s.k==='s'){ds+=s.b-s.a;if(!s.m)maxSes=Math.max(maxSes,s.b-s.a)}
+    studyMs+=ds;bestStudy=Math.max(bestStudy,ds);
+    if(d.sleep&&(d.sleep.b-d.sleep.a)>=7*H)goodSleep++;
+  }
+  for(const q of S.quests){for(const s of q.steps||[])if(s.d){total+=10;a[q.attr]=(a[q.attr]||0)+10}if(q.done){a[q.attr]=(a[q.attr]||0)+q.xp;total+=q.xp;qdone++}}
+  let L=0,rest=total;while(rest>=need(L)){rest-=need(L);L++}
+  const set=new Set(ckDays);let streak=0,k=TK();if(!set.has(k))k=shift(k,-1);while(set.has(k)){streak++;k=shift(k,-1)}
+  let bestStreak=0,run=0,prev=null;for(const c of ckDays.sort()){run=prev&&shift(prev,1)===c?run+1:1;bestStreak=Math.max(bestStreak,run);prev=c}
+  return{a,total,L,rest,tasks,fulls,qdone,streak,bestStreak,ck:ckDays.length,stones:total-spent,buys,revs,b3,studyH:studyMs/H,maxSes:maxSes/M,bestStudy:bestStudy/H,goodSleep};
+}
+const realmOf=L=>L>=REALMS.length*9?{r:'飛升',l:'圓滿'}:{r:REALMS[Math.floor(L/9)],l:NUM[L%9]+'層'};
+
+const ACH=[
+ ['初入仙途','第一次簽到',v=>v.ck>=1],['持之以恆','連續簽到 7 天',v=>v.bestStreak>=7],['道心穩固','連續簽到 30 天',v=>v.bestStreak>=30],['百日築基','連續簽到 100 天',v=>v.bestStreak>=100],
+ ['天降機緣','某天每日任務全數達標',v=>v.fulls>=1],['氣運之子','觸發機緣 30 次',v=>v.fulls>=30],
+ ['百戰之身','累計達標 100 個每日任務',v=>v.tasks>=100],['千錘百鍊','累計達標 1000 個每日任務',v=>v.tasks>=1000],
+ ['要事第一','第一次三要事全清',v=>v.b3>=1],['精準打擊','三要事全清 30 天',v=>v.b3>=30],
+ ['吾日三省','第一次完成覆盤',v=>v.revs>=1],['覆盤成神','完成覆盤 50 次',v=>v.revs>=50],
+ ['入定','單次專注 90 分鐘',v=>v.maxSes>=90],['閉關','單日讀書 6 小時',v=>v.bestStudy>=6],['百時之功','累計讀書 100 小時',v=>v.studyH>=100],['學海無涯','累計讀書 500 小時',v=>v.studyH>=500],
+ ['好眠','睡滿 7 小時累計 7 晚',v=>v.goodSleep>=7],['養生大師','睡滿 7 小時累計 60 晚',v=>v.goodSleep>=60],
+ ['主角光環','完成第一個主線任務',v=>v.qdone>=1],['犒賞自己','第一次兌換獎勵',v=>v.buys>=1],
+ ['築基成功','突破至築基期',v=>v.L>=9],['結成金丹','突破至金丹期',v=>v.L>=18],['元嬰老怪','突破至元嬰期',v=>v.L>=27],['化神真君','突破至化神期',v=>v.L>=36]];
+const achSet=v=>new Set(ACH.filter(x=>x[2](v)).map(x=>x[0]));
+
+function toast(html,lv){const t=document.createElement('div');t.className='toast'+(lv?' lv':'');t.innerHTML=html;$('toasts').append(t);while($('toasts').children.length>4)$('toasts').firstChild.remove();setTimeout(()=>t.remove(),4200)}
+
+function act(fn,noRender){
+  const b=derive(),bA=achSet(b);fn();settle(TK());const a=derive(),aA=achSet(a);
+  if(a.L>b.L){const r=realmOf(a.L);toast(`叮！突破成功，晉升 <b>${r.r} ${r.l}</b>！`,1)}
+  for(const[n]of ACH)if(!bA.has(n)&&aA.has(n))toast(`叮！解鎖成就【<b>${esc(n)}</b>】`,1);
+  save();if(!noRender)render();
+}
+
+// ---------- timers ----------
+const runName=r=>r.k==='s'?(S.subjects.find(x=>x.id===r.id)||{name:'讀書'}).name:r.k==='t'?(S.tasks.find(x=>x.id===r.id)||{name:'計時'}).name:'睡眠';
+function stopRaw(end){const r=S.run;if(!r)return;S.run=null;const b=typeof end==='number'?end:Date.now(),len=b-r.a;
+  if(r.k==='z'){if(len<20*M){toast('睡不到 20 分鐘，沒有記錄。');return}const k=dk(b),d=D(k);if(!d.sleep||len>(d.sleep.b-d.sleep.a))d.sleep={a:r.a,b};settle(k);toast(`早安！睡了 <b>${(len/H).toFixed(1)}</b> 小時`);return}
+  if(len<30e3){toast('不到 30 秒，沒有記錄。');return}
+  const k=dk(r.a);D(k).ses.push({k:r.k,id:r.id,a:r.a,b});settle(k);toast(`${esc(runName(r))} 專注 <b>${fm(len/M)}</b>，已記錄`)}
+function start(k,id){act(()=>{if(S.run)stopRaw();S.brk=null;S.run={k,id,a:Date.now()}})}
+
+// ---------- render ----------
+function radar(a){const keys=Object.keys(ATTR),vals=keys.map(k=>Math.floor((a[k]||0)/10)),mx=Math.max(10,...vals)*1.15,cx=150,cy=140,r=92;
+  const pt=(i,f)=>{const an=-Math.PI/2+i*2*Math.PI/5;return[cx+r*f*Math.cos(an),cy+r*f*Math.sin(an)]};
+  let s='';for(const f of[.33,.66,1])s+=`<polygon points="${keys.map((_,i)=>pt(i,f).join(',')).join(' ')}" fill="none" stroke="var(--line)"/>`;
+  keys.forEach((_,i)=>{const[x,y]=pt(i,1);s+=`<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="var(--line)"/>`});
+  s+=`<polygon points="${vals.map((v,i)=>pt(i,Math.max(.04,v/mx)).join(',')).join(' ')}" fill="var(--jade)" fill-opacity=".28" stroke="var(--jade)" stroke-width="2.5" stroke-linejoin="round"/>`;
+  keys.forEach((k,i)=>{const[x,y]=pt(i,1.24);s+=`<text x="${x}" y="${y-4}" text-anchor="middle" font-size="14" fill="var(--mute)">${ATTR[k]}</text><text x="${x}" y="${y+14}" text-anchor="middle" font-size="16" font-weight="700" fill="var(--ink)">${vals[i]}</text>`});
+  $('radar').innerHTML=s}
+
+function rowTask(t,k){
+  const d=R(k),done=(d.done||{})[t.id],m=metric(t,k),p=Math.min(100,Math.round((m.p||0)*100));
+  const yd=(R(shift(k,-1)).done||{})[t.id];
+  let st=0,c=done?k:shift(k,-1);while((R(c).done||{})[t.id]){st++;c=shift(c,-1)}
+  const running=S.run&&((t.type==='timer'&&S.run.k==='t'&&S.run.id===t.id)||(t.type==='study'&&S.run.k==='s'&&(!t.subj||S.run.id===t.subj)));
+  let ctl='';
+  if(t.type==='count')ctl=`<button class="sm" data-dec="${t.id}" aria-label="減一">−</button><span class="cnt">${(d.cnt||{})[t.id]||0}</span><button class="sm main" data-inc="${t.id}" aria-label="加一">+1</button>`;
+  else if(t.type==='timer')ctl=running?`<button class="sm warn" data-stop="1">停止</button>`:`<button class="sm main" data-tt="${t.id}">開始計時</button>`;
+  else if(t.type==='study')ctl=running?`<button class="sm warn" data-stop="1">停止</button>`:(t.subj?`<button class="sm main" data-ss="${t.subj}">開始讀書</button>`:`<a class="btn sm" href="#focus" style="min-height:36px">去專注</a>`);
+  else if(t.type==='sleep')ctl=S.run&&S.run.k==='z'?'':`<button class="sm" data-sleep="1">我要睡了</button>`;
+  if(t.mini&&!done)ctl+=`<button class="sm" data-mini="${t.id}" title="${esc(t.mini)}">保底</button>`;
+  if(done&&done.mini)ctl+=`<button class="x" data-unmini="${t.id}">取消保底</button>`;
+  const dot=t.type==='check'?`<button class="dot${done&&!done.mini?' ok':done?' mini':''}" data-chk="${t.id}" aria-label="完成 ${esc(t.name)}" aria-pressed="${!!done}"><span>${done&&!done.mini?'✓':''}</span></button>`
+    :`<div class="dot${done&&!done.mini?' ok':done?' mini':''}" style="--p:${p}%"><span>${done&&!done.mini?'✓':p+'%'}</span></div>`;
+  let recent=false;for(let i=2;i<=7;i++)if((R(shift(k,-i)).done||{})[t.id])recent=true;
+  const alarm=!done&&!yd&&k===TK()&&recent?'<span class="alarm">昨天斷了，今天別再錯過</span>':'';
+  return`<li class="q${done?' done':''}">${dot}<div><div class="qn">${esc(t.name)}</div>
+   <div class="meta"><span class="xp">+${done&&done.mini?done.xp:t.xp}</span><span>${ATTR[t.attr]}</span>${m.txt?`<span data-mt="${t.id}">${esc(m.txt)}</span>`:''}${st?`<span class="flame">連續 ${st} 天</span>`:''}${alarm}${done&&done.mini?'<span>已保底</span>':''}</div>
+   ${t.cue?`<div class="cue">在 <b>${esc(t.cue)}</b> 時做</div>`:''}
+   ${t.type!=='check'?`<div class="bar"><i data-mp="${t.id}" style="width:${p}%"></i></div>`:''}</div>
+   <div class="ctl">${ctl}</div></li>`}
+
+function render(){
+  const v=derive(),r=realmOf(v.L),k=TK(),td=D(k);
+  // HUD
+  $('realm').textContent=r.r;$('layer').textContent=r.l;$('xpline').textContent=`${v.rest} / ${need(v.L)} 修為`;
+  $('arc').style.strokeDashoffset=540.35*(1-v.rest/need(v.L));
+  $('total').textContent=v.total.toLocaleString();$('today').textContent=dayXp(k);
+  $('stones').textContent=v.stones.toLocaleString();$('stones2').textContent=v.stones.toLocaleString()+' 靈石';
+  $('dao').textContent=S.identity||'寫下你的道心宣言';
+  $('ck').disabled=!!td.ck;$('ck').textContent=td.ck?'今日已簽到':'每日簽到';
+  $('streak').textContent=`連續簽到 ${v.streak} 天`;
+  $('ckinfo').textContent=td.ck?`+${td.ck} 修為`:`今日可得 ${10+Math.min(v.streak,30)*2}`;
+  radar(v.a);
+  // TODAY
+  $('big3').innerHTML=td.big3.map((x,i)=>`<div class="b3"><input type="checkbox" data-b3c="${i}"${x.d?' checked':''} aria-label="完成第 ${i+1} 件"><input type="text" data-b3t="${i}" value="${esc(x.t)}" placeholder="${['最重要的一件事','第二件','第三件'][i]}" maxlength="60"></div>`).join('')+(b3Done(td)?'<p class="flame" style="margin:6px 0 0">三要事全清 +30</p>':'');
+  const dn=S.tasks.filter(t=>td.done[t.id]&&!td.done[t.id].mini).length,mn=S.tasks.filter(t=>td.done[t.id]&&td.done[t.id].mini).length;
+  $('dprog').textContent=`${dn} / ${S.tasks.length} 達標${mn?` · ${mn} 保底`:''}${td.bonus?` · 機緣 +${td.bonus}`:''}`;
+  const z=sleepOf(k);
+  $('todaykpi').innerHTML=[[fm(sesMs(k,'s')/M),'讀書'],[z?z.h.toFixed(1)+' 時':'—','昨晚睡眠'],[Math.round(dn/Math.max(1,S.tasks.length)*100)+'%','完成率'],[dayXp(k),'今日修為']].map(([b,s],i)=>`<div class="kpi"><b${i===0?' data-live="studytoday"':''}>${esc(b)}</b><span>${s}</span></div>`).join('');
+  const left=S.tasks.filter(t=>!td.done[t.id]);
+  $('hint').textContent=left.length?`還差 ${left.length} 項就能觸發天降機緣。`+(left[0]?`下一步：${left[0].name}${left[0].cue?`（${left[0].cue}）`:''}。`:''):'今日任務全數達標，記得睡前覆盤。';
+  $('daily').innerHTML=S.tasks.length?S.tasks.map(t=>rowTask(t,k)).join(''):'<li class="muted">沒有每日任務，到「系統設定」新增。</li>';
+  renderFocus(k);renderReview(k,v);renderQuests();renderShop(v);
+  const on=achSet(v);$('achn').textContent=`已解鎖 ${on.size} / ${ACH.length}`;
+  $('ach').innerHTML=ACH.map(([n,d])=>`<li class="${on.has(n)?'on':'off'}"><b>${on.has(n)?'★ ':''}${n}</b><span>${d}</span></li>`).join('');
+  renderSetup();renderRun();
+}
+
+function renderFocus(k){
+  const r=S.run,isS=r&&r.k==='s';
+  $('subjects').innerHTML=S.subjects.map(s=>{const on=isS&&r.id===s.id;return`<li class="subj${on?' run':''}"><i class="sw" style="background:${col(s.c)}"></i><span>${esc(s.name)}</span><span class="tm" data-ls="${s.id}">${clk(sesMs(k,'s',s.id))}</span>${on?`<button class="sm warn" data-stop="1">停止</button>`:`<button class="sm main" data-ss="${s.id}" aria-label="開始 ${esc(s.name)}">開始</button>`}</li>`}).join('')||'<li class="muted">還沒有科目。</li>';
+  $('pomo').checked=!!S.cfg.pomo.on;$('pomoinfo').textContent=S.cfg.pomo.on?`${S.cfg.pomo.f} 分專注 / ${S.cfg.pomo.b} 分休息，時間到自動停`:'自由計時';
+  const ses=(R(k).ses||[]).filter(s=>s.k==='s');
+  const first=ses.length?Math.min(...ses.map(s=>s.a)):null,longest=ses.filter(s=>!s.m).reduce((m,s)=>Math.max(m,s.b-s.a),0);
+  const goal=S.tasks.find(t=>t.type==='study'&&!t.subj);
+  $('focuskpi').innerHTML=[[first?hm(new Date(first)):'—','開始時間'],[fm(longest/M),'最長單次'],[ses.length+' 次','專注次數'],[goal?Math.min(100,Math.round(sesMs(k,'s')/M/goal.target*100))+'%':'—','讀書目標']].map(([b,s])=>`<div class="kpi"><b>${esc(b)}</b><span>${s}</span></div>`).join('');
+  // timeline
+  const base=new Date(k+'T00:00').getTime()+S.cfg.ds*H,span=24*H;
+  const blk=(a,b,c,cls)=>{a=Math.max(a,base);b=Math.min(b,base+span);if(b<=a)return'';return`<i class="${cls||''}" style="left:${(a-base)/span*100}%;width:${(b-a)/span*100}%;background-color:${c}" title="${hm(new Date(a))}–${hm(new Date(b))}"></i>`};
+  let tl='';const z=R(k).sleep;if(z)tl+=blk(z.a,z.b,'','z');
+  for(const s of R(k).ses||[])tl+=blk(s.a,s.b,s.k==='s'?col((S.subjects.find(x=>x.id===s.id)||{}).c):'var(--mute)',s.m?'m':'');
+  if(r&&r.k!=='z'&&dk(r.a)===k)tl+=blk(r.a,Date.now(),r.k==='s'?col((S.subjects.find(x=>x.id===r.id)||{}).c):'var(--mute)','');
+  $('tl').innerHTML=tl;
+  $('tlx').innerHTML=[0,1,2,3,4,5,6,7,8].map(i=>`<span style="left:${i*12.5}%">${(S.cfg.ds+i*3)%24}</span>`).join('');
+  const all=(R(k).ses||[]).map((s,i)=>({...s,i})).sort((a,b)=>b.a-a.a);
+  $('seslist').innerHTML=all.length?all.map(s=>`<div class="ses"><span><i class="sw" style="display:inline-block;vertical-align:-2px;background:${s.k==='s'?col((S.subjects.find(x=>x.id===s.id)||{}).c):'var(--mute)'}"></i> ${esc(runName(s))}${s.m?'（補登）':''}</span><span class="muted">${hm(new Date(s.a))}–${hm(new Date(s.b))}</span><span class="tm">${fm((s.b-s.a)/M)}</span><button class="x" data-dses="${s.i}" aria-label="刪除這筆">✕</button></div>`).join(''):'<p class="muted">今天還沒有紀錄，選一個科目按開始。</p>';
+  $('mansub').innerHTML=S.subjects.map(s=>`<option value="s:${s.id}">${esc(s.name)}</option>`).join('')+S.tasks.filter(t=>t.type==='timer').map(t=>`<option value="t:${t.id}">${esc(t.name)}（任務）</option>`).join('');
+  const ls=sleepOf(k);
+  $('lastsleep').textContent=ls?`最近一次：${ls.bs} 入睡、${ls.ws} 起床，共 ${ls.h.toFixed(1)} 小時${ls.m?'（補登）':''}`:'今天還沒有睡眠紀錄';
+  $('sleepbtn').disabled=!!(S.run&&S.run.k==='z');
+}
+
+function weekDays(k){const d=new Date(k+'T12:00'),off=(d.getDay()+6)%7;return Array.from({length:7},(_,i)=>shift(k,i-off))}
+function renderReview(k,v){
+  const d=D(k);for(const x of['g','l','f']){const el=$('r'+x);if(document.activeElement!==el)el.value=(d.rev||{})[x]||''}
+  const tk=D(shift(k,1));
+  $('tmr').innerHTML=tk.big3.map((x,i)=>`<input type="text" data-tm="${i}" value="${esc(x.t)}" placeholder="明天第 ${i+1} 件" maxlength="60"${i===0?' style="grid-column:1/-1"':''}>`).join('');
+  const wk=weekDays(k);let poss=0,got=0;
+  for(const w of wk){if(w>k)break;if(!S.days[w]||(w<k&&!Object.keys(S.days[w].done||{}).length&&!S.days[w].ck))continue;const dd=R(w).done||{};poss+=S.tasks.length;for(const t of S.tasks){const x=dd[t.id];if(x)got+=x.mini?.5:1}}
+  const rate=poss?Math.round(got/poss*100):0;
+  let wStudy=0,wSleep=[],wXp=0;for(const w of wk){if(w>k)break;wStudy+=sesMs(w,'s');const z=sleepOf(w);if(z)wSleep.push(z.h);wXp+=dayXp(w)}
+  $('weekkpi').innerHTML=[[rate+'%','執行率',rate>=85?'var(--jade)':rate>=60?'var(--gold)':'var(--seal)'],[fm(wStudy/M),'本週讀書'],[wSleep.length?(wSleep.reduce((a,b)=>a+b,0)/wSleep.length).toFixed(1)+' 時':'—','平均睡眠'],[wXp,'本週修為']].map(([b,s,c])=>`<div class="kpi"><b${c?` style="color:${c}"`:''}>${esc(b)}</b><span>${s}</span></div>`).join('');
+  $('chain').innerHTML=`<tr><th>任務</th>${wk.map(w=>`<th>${WD[new Date(w+'T12:00').getDay()]}</th>`).join('')}</tr>`+S.tasks.map(t=>`<tr><td>${esc(t.name)}</td>${wk.map(w=>{if(w>k)return'<td><i class="fu"></i></td>';const x=(R(w).done||{})[t.id];return`<td><i class="${x?(x.mini?'mi':'ok'):''}"></i></td>`}).join('')}</tr>`).join('');
+  const bys=S.subjects.map(s=>({s,ms:wk.filter(w=>w<=k).reduce((a,w)=>a+sesMs(w,'s',s.id),0)}));const mx=Math.max(1,...bys.map(x=>x.ms));
+  $('wkstudy').innerHTML=bys.map(({s,ms})=>`<div class="hb"><span>${esc(s.name)}</span><div class="bar"><i style="width:${ms/mx*100}%;background:${col(s.c)}"></i></div><b>${fm(ms/M)}</b></div>`).join('')||'<p class="muted">沒有科目。</p>';
+  const st=S.tasks.find(t=>t.type==='sleep'),tg=st?st.target:7;
+  $('wksleep').innerHTML=Array.from({length:7},(_,i)=>shift(k,i-6)).map(w=>{const z=sleepOf(w);const dd=new Date(w+'T12:00');return`<div class="hb"><span>${dd.getMonth()+1}/${dd.getDate()} ${WD[dd.getDay()]}</span><div class="bar"><i style="width:${z?Math.min(100,z.h/10*100):0}%;background:${z&&z.h>=tg?'var(--jade)':'var(--gold)'}"></i></div><b>${z?z.h.toFixed(1)+' 時':'—'}</b></div>`}).join('')+`<p class="muted">綠色代表睡滿 ${tg} 小時，滿格是 10 小時。</p>`;
+  // heat
+  const end=new Date(k+'T12:00'),startK=shift(k,-(19*7+end.getDay()));let best=0;for(const x in S.days)best=Math.max(best,dayXp(x));const sc=Math.max(150,best);
+  const cells=[];for(let w=startK;w<=k;w=shift(w,1)){const x=dayXp(w);cells.push(`<div title="${w}：${x} 修為" style="${x?`background:color-mix(in srgb,var(--jade) ${25+Math.round(Math.min(1,x/sc)*75)}%,var(--jade2))`:''}"></div>`)}
+  $('heat').innerHTML=cells.join('');
+  $('lg').innerHTML=[0,30,60,100].map(p=>`<i style="width:14px;height:14px;border-radius:3px;display:inline-block;background:${p?`color-mix(in srgb,var(--jade) ${25+p*.75}%,var(--jade2))`:'var(--jade2)'}"></i>`).join('');
+  $('best').textContent=`單日最高 ${best} 修為 · 最長連簽 ${v.bestStreak} 天`;
+  const revs=Object.entries(S.days).filter(([,x])=>x.rev&&(x.rev.g||x.rev.l||x.rev.f)).sort((a,b)=>a[0]<b[0]?1:-1).slice(0,14);
+  $('revlog').innerHTML=revs.length?revs.map(([w,x])=>`<div class="rev"><b>${w}</b><div>好：${esc(x.rev.g||'—')}</div><div>學：${esc(x.rev.l||'—')}</div><div>改：${esc(x.rev.f||'—')}</div></div>`).join(''):'<p class="muted">還沒有覆盤紀錄。今晚寫第一篇吧。</p>';
+}
+
+function renderQuests(){
+  const qs=[...S.quests].sort((a,b)=>!!a.done-!!b.done);
+  $('quests').innerHTML=qs.length?qs.map(q=>{const st=q.steps||[],dn=st.filter(s=>s.d).length;return`<div class="quest${q.done?' done':''}">
+   <div class="row"><div><div class="qn">${esc(q.name)}</div><div class="meta"><span class="xp">+${q.xp}</span><span>${ATTR[q.attr]||''}</span>${st.length?`<span>里程碑 ${dn}/${st.length}</span>`:''}${q.done?`<span>完成於 ${esc(q.done)}</span>`:''}</div></div>
+   <div class="ctl">${q.done?`<button class="x" data-qundo="${q.id}">撤銷</button>`:`<button class="sm main" data-qdone="${q.id}">完成任務</button>`}<button class="x" data-qdel="${q.id}" aria-label="刪除任務">刪除</button></div></div>
+   ${st.length?`<div class="bar"><i style="width:${dn/st.length*100}%"></i></div>`:''}
+   ${st.map((s,i)=>`<label class="step${s.d?' d':''}"><input type="checkbox" data-qs="${q.id}" data-i="${i}"${s.d?' checked':''}><span>${esc(s.t)}</span><button type="button" class="x" data-qsdel="${q.id}" data-i="${i}" aria-label="刪除里程碑">✕</button></label>`).join('')}
+   ${q.done?'':`<form class="row" data-qstep="${q.id}" style="flex-wrap:nowrap;margin-top:6px"><input type="text" placeholder="新增里程碑" maxlength="60" required><button class="sm">加入</button></form>`}</div>`}).join(''):'<p class="muted">沒有主線任務，接一個吧。</p>';
+}
+
+function renderShop(v){
+  $('shoplist').innerHTML=S.rewards.map(r=>`<li><span>${esc(r.name)}</span><span class="stone">${r.cost} 靈石</span><span class="ctl"><button class="sm main" data-buy="${r.id}"${v.stones<r.cost?' disabled':''}>兌換</button><button class="x" data-rdel="${r.id}" aria-label="下架">✕</button></span></li>`).join('')||'<li class="muted">還沒有獎勵，上架一個吧。</li>';
+  const log=[];for(const[w,d]of Object.entries(S.days))for(const b of d.buy||[])log.push([w,b]);log.sort((a,b)=>a[0]<b[0]?1:-1);
+  $('buylog').innerHTML=log.length?log.slice(0,30).map(([w,b])=>`<div class="ses"><span>${esc(b.n)}</span><span class="muted">${w}</span><span class="stone">−${b.c}</span></div>`).join(''):'<p class="muted">還沒有兌換紀錄。</p>';
+}
+
+function tdesc(t){if(t.type==='count')return`${t.target} ${t.unit||'次'}`;if(t.type==='timer')return`計時 ${t.target} 分`;if(t.type==='study')return`讀書 ${t.target} 分${t.subj?'（'+((S.subjects.find(s=>s.id===t.subj)||{}).name||'?')+'）':''}`;if(t.type==='sleep')return`睡 ${t.target} 時、${t.bed||'--'} 前`;return'勾選'}
+function renderSetup(){
+  $('tasked').innerHTML=S.tasks.map((t,i)=>`<li><div><b>${esc(t.name)}</b><div class="meta"><span>${tdesc(t)}</span><span>${ATTR[t.attr]}</span><span class="xp">+${t.xp}</span></div></div><div class="ctl"><button data-up="${i}" aria-label="上移"${i?'':' disabled'}>↑</button><button data-down="${i}" aria-label="下移"${i<S.tasks.length-1?'':' disabled'}>↓</button><button data-edit="${t.id}">修改</button><button data-del="${t.id}" class="warn">刪除</button></div></li>`).join('');
+  $('subed').innerHTML=S.subjects.map(s=>`<li><div class="row" style="flex-wrap:nowrap"><input type="color" value="${col(s.c)}" data-sc="${s.id}" aria-label="顏色" style="flex:none"><input type="text" value="${esc(s.name)}" data-sn="${s.id}" maxlength="20" aria-label="科目名稱"></div><div class="ctl"><button data-sdel="${s.id}" class="warn">刪除</button></div></li>`).join('');
+  const sv=$('tsubj').value;$('tsubj').innerHTML='<option value="">全部科目</option>'+S.subjects.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('');$('tsubj').value=sv;
+  if(document.activeElement!==$('ident'))$('ident').value=S.identity||'';
+  $('ds').value=S.cfg.ds;if(document.activeElement!==$('pf'))$('pf').value=S.cfg.pomo.f;if(document.activeElement!==$('pb'))$('pb').value=S.cfg.pomo.b;
+}
+
+function renderRun(){
+  const r=S.run;
+  $('night').classList.toggle('on',!!(r&&r.k==='z'));
+  const bar=$('runbar');
+  if(r&&r.k!=='z'){bar.classList.add('on');$('rn').textContent=runName(r)+(r.k==='s'&&S.cfg.pomo.on?' · 番茄鐘':'');$('rdrop').hidden=false;$('rstop').textContent='停止'}
+  else if(S.brk&&S.brk.until>Date.now()){bar.classList.add('on');$('rn').textContent='休息中';$('rdrop').hidden=false;$('rstop').textContent='開始下一輪'}
+  else bar.classList.remove('on');
+  live();
+}
+
+function live(){
+  const r=S.run,k=TK(),now=Date.now();
+  if(r&&r.k==='z'){$('nclock').textContent=clk(now-r.a);$('nbed').textContent=`${hm(new Date(r.a))} 入睡`}
+  else if(r){$('rt').textContent=clk(now-r.a)}
+  else if(S.brk&&S.brk.until>now){$('rt').textContent=clk(S.brk.until-now)}
+  if(r&&r.k==='s'){$('clocklab').textContent='正在專注：'+runName(r);$('clock').textContent=clk(now-r.a)}
+  else{$('clocklab').textContent='今日讀書總時數';$('clock').textContent=clk(sesMs(k,'s'))}
+  for(const el of document.querySelectorAll('[data-ls]'))el.textContent=clk(sesMs(k,'s',el.dataset.ls));
+  for(const el of document.querySelectorAll('[data-mt]')){const t=S.tasks.find(x=>x.id===el.dataset.mt);if(t&&t.type!=='count'&&t.type!=='sleep')el.textContent=metric(t,k).txt}
+  for(const el of document.querySelectorAll('[data-mp]')){const t=S.tasks.find(x=>x.id===el.dataset.mp);if(t)el.style.width=Math.min(100,Math.round(metric(t,k).p*100))+'%'}
+  const st=document.querySelector('[data-live="studytoday"]');if(st)st.textContent=fm(sesMs(k,'s')/M);
+}
+
+let lastDay=null;
+function tick(){
+  const r=S.run,now=Date.now();
+  if(r&&r.k==='s'&&S.cfg.pomo.on&&now-r.a>=S.cfg.pomo.f*M){
+    const id=r.id,end=r.a+S.cfg.pomo.f*M;act(()=>{stopRaw(end);S.brk={id,until:end+S.cfg.pomo.b*M}});toast(`叮！番茄完成，休息 <b>${S.cfg.pomo.b}</b> 分鐘`,1);return}
+  if(S.brk&&S.brk.until<=now&&!S.run){const id=S.brk.id;S.brk=null;toast(`休息結束，準備下一輪 ${esc(runName({k:'s',id}))}`);save();renderRun()}
+  const k=TK();
+  if(lastDay&&lastDay!==k){render();}lastDay=k;
+  if(r&&r.k!=='z'){if(settle(dk(r.a))){save();render();return}}
+  live();
+}
+
+// ---------- events ----------
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const ds=b.dataset,k=TK();
+  if(ds.chk)act(()=>{const d=D(k),t=S.tasks.find(x=>x.id===ds.chk);if(d.done[t.id])delete d.done[t.id];else{d.done[t.id]={xp:t.xp,attr:t.attr};toast(`叮！完成【${esc(t.name)}】，${ATTR[t.attr]} <b>+${t.xp}</b>`)}});
+  else if(ds.inc)act(()=>{const d=D(k);d.cnt[ds.inc]=(d.cnt[ds.inc]||0)+1});
+  else if(ds.dec)act(()=>{const d=D(k);d.cnt[ds.dec]=Math.max(0,(d.cnt[ds.dec]||0)-1)});
+  else if(ds.tt)start('t',ds.tt);
+  else if(ds.ss)start('s',ds.ss);
+  else if(ds.stop)act(()=>stopRaw());
+  else if(ds.sleep){start('z',null)}
+  else if(ds.mini)act(()=>{const t=S.tasks.find(x=>x.id===ds.mini);D(k).done[t.id]={xp:miniXp(t.xp),attr:t.attr,mini:1};toast(`保底完成【${esc(t.name)}】：${esc(t.mini)}，連勝保住了`)});
+  else if(ds.unmini)act(()=>{delete D(k).done[ds.unmini]});
+  else if(ds.dses)act(()=>{D(k).ses.splice(+ds.dses,1);settle(k)});
+  else if(ds.qdone)act(()=>{const q=S.quests.find(x=>x.id===ds.qdone);q.done=k;toast(`叮！主線任務【${esc(q.name)}】完成，修為 <b>+${q.xp}</b>`,1)});
+  else if(ds.qundo)act(()=>{S.quests.find(x=>x.id===ds.qundo).done=null});
+  else if(ds.qdel){if(b.dataset.arm){act(()=>{S.quests=S.quests.filter(x=>x.id!==ds.qdel)})}else{b.dataset.arm=1;b.textContent='再按一次刪除';setTimeout(()=>{if(b.isConnected){delete b.dataset.arm;b.textContent='刪除'}},3000)}}
+  else if(ds.qsdel){e.preventDefault();act(()=>{S.quests.find(x=>x.id===ds.qsdel).steps.splice(+ds.i,1)})}
+  else if(ds.buy)act(()=>{const r=S.rewards.find(x=>x.id===ds.buy);if(derive().stones<r.cost)return;D(k).buy.push({n:r.name,c:r.cost});toast(`叮！兌換【${esc(r.name)}】，好好享受`,1)});
+  else if(ds.rdel)act(()=>{S.rewards=S.rewards.filter(x=>x.id!==ds.rdel)});
+  else if(ds.up||ds.down){const i=+(ds.up||ds.down),j=ds.up?i-1:i+1;act(()=>{[S.tasks[i],S.tasks[j]]=[S.tasks[j],S.tasks[i]]})}
+  else if(ds.edit)loadTask(ds.edit);
+  else if(ds.del){if(b.dataset.arm){act(()=>{S.tasks=S.tasks.filter(x=>x.id!==ds.del)})}else{b.dataset.arm=1;b.textContent='確認刪除';setTimeout(()=>{if(b.isConnected){delete b.dataset.arm;b.textContent='刪除'}},3000)}}
+  else if(ds.sdel){if(S.subjects.length<=1){toast('至少要留一個科目');return}act(()=>{S.subjects=S.subjects.filter(x=>x.id!==ds.sdel);for(const t of S.tasks)if(t.subj===ds.sdel)t.subj=''})}
+});
+document.addEventListener('change',e=>{
+  const el=e.target,ds=el.dataset,k=TK();
+  if(ds.b3c!==undefined)act(()=>{D(k).big3[+ds.b3c].d=el.checked?1:0;if(el.checked)toast(`要事 ${+ds.b3c+1} 完成`)});
+  else if(ds.b3t!==undefined)act(()=>{D(k).big3[+ds.b3t].t=el.value.trim()},true);
+  else if(ds.tm!==undefined)act(()=>{D(shift(k,1)).big3[+ds.tm].t=el.value.trim()},true);
+  else if(ds.qs)act(()=>{const s=S.quests.find(x=>x.id===ds.qs).steps[+ds.i];s.d=el.checked?1:0;if(el.checked)toast(`里程碑達成【${esc(s.t)}】修為 <b>+10</b>`)});
+  else if(ds.sc)act(()=>{S.subjects.find(x=>x.id===ds.sc).c=col(el.value)});
+  else if(ds.sn){const v=el.value.trim();if(v)act(()=>{S.subjects.find(x=>x.id===ds.sn).name=v})}
+});
+let revT=null;
+document.addEventListener('input',e=>{const el=e.target;if(el.dataset.r){const d=D(TK());const before=revDone(d);d.rev=d.rev||{};d.rev[el.dataset.r]=el.value;
+  if(!before&&revDone(d))act(()=>{toast('叮！今日覆盤完成，心境 <b>+20</b>',1)},true);clearTimeout(revT);revT=setTimeout(()=>{save();render()},900)}});
+document.addEventListener('submit',e=>{const f=e.target;if(f.dataset.qstep){e.preventDefault();const inp=f.querySelector('input'),v=inp.value.trim();if(v)act(()=>{S.quests.find(x=>x.id===f.dataset.qstep).steps.push({t:v,d:0})})}});
+
+$('ck').onclick=()=>act(()=>{const v=derive(),d=D(TK());if(d.ck)return;d.ck=10+Math.min(v.streak,30)*2;toast(`叮！簽到成功，修為 <b>+${d.ck}</b>`)});
+$('rstop').onclick=()=>{if(S.run)act(()=>stopRaw());else if(S.brk){start('s',S.brk.id)}};
+$('rdrop').onclick=()=>{if(S.run){act(()=>{S.run=null});toast('已放棄這段計時')}else{S.brk=null;save();renderRun()}};
+$('nwake').onclick=()=>act(()=>stopRaw());
+$('ndrop').onclick=()=>act(()=>{S.run=null});
+$('sleepbtn').onclick=()=>start('z',null);
+$('pomo').onchange=e=>act(()=>{S.cfg.pomo.on=e.target.checked});
+$('manual').onsubmit=e=>{e.preventDefault();const[kind,id]=$('mansub').value.split(':'),min=Math.min(600,Math.max(1,+$('manmin').value||0));if(!id)return;
+  act(()=>{const b=Date.now();D(TK()).ses.push({k:kind,id,a:b-min*M,b,m:1});toast(`已補登 ${esc(runName({k:kind,id}))} ${min} 分鐘`)})};
+$('sleepman').onsubmit=e=>{e.preventDefault();const k=TK(),[bh,bm]=$('sbed').value.split(':').map(Number),[wh,wm]=$('swake').value.split(':').map(Number);
+  const w=new Date(k+'T00:00');w.setHours(wh,wm,0,0);if(w.getTime()-S.cfg.ds*H<new Date(k+'T00:00').getTime())w.setDate(w.getDate()+1);
+  const bd=new Date(w);bd.setHours(bh,bm,0,0);if(bd>=w)bd.setDate(bd.getDate()-1);
+  if(w-bd>16*H){toast('睡超過 16 小時？請檢查時間');return}
+  act(()=>{D(k).sleep={a:bd.getTime(),b:w.getTime(),m:1};settle(k);toast(`已記錄睡眠 ${((w-bd)/H).toFixed(1)} 小時`)})};
+$('qform').onsubmit=e=>{e.preventDefault();const n=$('qname').value.trim();if(!n)return;act(()=>S.quests.unshift({id:uid(),name:n,xp:Math.max(10,+$('qxp').value||100),attr:$('qattr').value,done:null,steps:[]}));$('qname').value=''};
+$('rform').onsubmit=e=>{e.preventDefault();const n=$('rname').value.trim();if(!n)return;act(()=>S.rewards.push({id:uid(),name:n,cost:Math.max(1,+$('rcost').value||100)}));$('rname').value=''};
+$('sform').onsubmit=e=>{e.preventDefault();const n=$('sname').value.trim();if(!n)return;act(()=>S.subjects.push({id:uid(),name:n,c:col($('scolor').value)}));$('sname').value=''};
+$('ident').onchange=e=>act(()=>{S.identity=e.target.value.trim()});
+$('ds').onchange=e=>act(()=>{S.cfg.ds=+e.target.value});
+$('pf').onchange=e=>act(()=>{S.cfg.pomo.f=Math.min(180,Math.max(5,+e.target.value||50))});
+$('pb').onchange=e=>act(()=>{S.cfg.pomo.b=Math.min(60,Math.max(1,+e.target.value||10))});
+
+// task form
+const opts=Object.entries(ATTR).map(([k,n])=>`<option value="${k}">${n}</option>`).join('');$('qattr').innerHTML=opts;$('tattr').innerHTML=opts;
+$('ttype').innerHTML=Object.entries(TYPES).map(([k,n])=>`<option value="${k}">${n}</option>`).join('');
+$('ds').innerHTML=[0,1,2,3,4,5,6].map(h=>`<option value="${h}">${pad(h)}:00</option>`).join('');
+function syncForm(){const ty=$('ttype').value;$('ltarget').hidden=ty==='check';$('lunit').hidden=ty!=='count';$('lsubj').hidden=ty!=='study';$('lbed').hidden=ty!=='sleep';
+  $('ttl').textContent={count:'目標次數',timer:'目標分鐘',study:'目標分鐘',sleep:'目標小時'}[ty]||'目標'}
+$('ttype').onchange=()=>{const ty=$('ttype').value;$('ttarget').value={count:8,timer:30,study:60,sleep:7}[ty]||1;syncForm()};
+function clearForm(){$('tform').reset();$('tid').value='';$('tfh').textContent='新增任務';$('tsave').textContent='新增';$('tbed').value='00:30';syncForm()}
+function loadTask(id){const t=S.tasks.find(x=>x.id===id);if(!t)return;$('tid').value=t.id;$('tname').value=t.name;$('ttype').value=t.type;$('ttarget').value=t.target||1;$('tunit').value=t.unit||'';$('tsubj').value=t.subj||'';$('tbed').value=t.bed||'00:30';$('tattr').value=t.attr;$('txp').value=t.xp;$('tcue').value=t.cue||'';$('tmini').value=t.mini||'';
+  $('tfh').textContent='修改：'+t.name;$('tsave').textContent='儲存修改';syncForm();$('tform').scrollIntoView({behavior:'smooth',block:'center'});$('tname').focus({preventScroll:true})}
+$('tcancel').onclick=clearForm;
+$('tform').onsubmit=e=>{e.preventDefault();const name=$('tname').value.trim();if(!name)return;const ty=$('ttype').value;
+  const t={id:$('tid').value||uid(),name,type:ty,attr:$('tattr').value,xp:Math.min(500,Math.max(1,Math.round(+$('txp').value||10))),cue:$('tcue').value.trim(),mini:$('tmini').value.trim()};
+  if(ty!=='check')t.target=Math.max(.5,+$('ttarget').value||1);if(ty==='count'){t.unit=$('tunit').value.trim();t.target=Math.max(1,Math.round(t.target))}if(ty==='study')t.subj=$('tsubj').value;if(ty==='sleep')t.bed=$('tbed').value;
+  const i=S.tasks.findIndex(x=>x.id===t.id);act(()=>{if(i>=0)S.tasks[i]=t;else S.tasks.push(t)});toast(i>=0?`已修改【${esc(name)}】`:`已新增【${esc(name)}】`);clearForm()};
+syncForm();
+
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(S));$('setmsg').textContent='存檔已複製到剪貼簿。'}catch{$('setmsg').textContent='無法存取剪貼簿。'}};
+$('dl').onclick=()=>{const blob=new Blob([JSON.stringify(S)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='修仙系統備份-'+TK()+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);$('setmsg').textContent='已產生備份檔，存到「檔案」App 或 iCloud。'};
+$('upf').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const o=JSON.parse(await f.text());QUIET=true;S=migrate(o);QUIET=false;save();render();$('setmsg').textContent='還原成功。'}catch{QUIET=false;$('setmsg').textContent='備份檔格式不對。'}e.target.value=''};
+$('impbtn').onclick=()=>{try{const o=JSON.parse($('imp').value);QUIET=true;S=migrate(o);QUIET=false;$('imp').value='';save();render();$('setmsg').textContent='匯入成功。'}catch{$('setmsg').textContent='存檔格式不對。'}};
+let armed=0;$('reset').onclick=()=>{if(!armed){armed=1;$('reset').textContent='再按一次確認清除';setTimeout(()=>{armed=0;$('reset').textContent='清除所有進度'},4000);return}
+  S=fresh();armed=0;$('reset').textContent='清除所有進度';save();render();$('setmsg').textContent='已重置。'};
+
+// ticks on ring
+$('ticks').innerHTML=Array.from({length:9},(_,i)=>{const a=(i/9)*2*Math.PI-Math.PI/2;return`<circle cx="${100+70*Math.cos(a)}" cy="${100+70*Math.sin(a)}" r="2.2" fill="var(--jade)" opacity=".45"/>`}).join('');
+
+// routing
+const VIEWS=['today','focus','review','quest','shop','ach','setup'];
+function route(){const h=location.hash.slice(1),v=VIEWS.includes(h)?h:'today';for(const x of VIEWS)$('v-'+x).classList.toggle('on',x===v);for(const a of document.querySelectorAll('#tabs a'))a.classList.toggle('on',a.getAttribute('href')==='#'+v)}
+addEventListener('hashchange',route);route();
+
+// persistence (on-device)
+function local(){try{localStorage.setItem('xiuxian',JSON.stringify(S))}catch{}}
+function save(){S.at=Date.now();local()}
+try{const l=localStorage.getItem('xiuxian');if(l){QUIET=true;S=migrate(JSON.parse(l));QUIET=false}}catch{QUIET=false}
+QUIET=true;settle(TK());QUIET=false;render();setInterval(tick,1000);
+$('sync').textContent='資料存在這支手機';
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch{}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();render()}});
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent),standalone=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
+if(isIOS&&!standalone){const n=document.createElement('div');n.className='panel';n.style.cssText='margin-bottom:12px;border-color:var(--jade)';n.innerHTML='<b>安裝成 App：</b>點 Safari 下方的「分享」按鈕，選「加入主畫面」。';document.querySelector('.wrap').prepend(n)}
+}
+</script>
+</body>
+</html>
